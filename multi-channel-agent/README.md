@@ -4,6 +4,7 @@ This sample deploys one MeshAgent `process` agent that can be reached through mu
 
 - `chat`
 - `mail:{{email}}`
+- `queue:{{agent_name}}`
 - `toolkit:{{agent_name}}`
 
 The goal is to show one agent runtime handling multiple ingress paths while keeping the same identity, rules, tools, and thread model.
@@ -14,9 +15,8 @@ The container starts `meshagent process join` with:
 
 - `--channel=chat` so the agent appears in normal room chat
 - `--channel=mail:{{email}}` so the same agent can receive and send email through a mailbox
+- `--channel=queue:{{agent_name}}` so the agent can receive queued work
 - `--channel=toolkit:{{agent_name}}` so the agent is callable by other agents or applications as a toolkit
-
-This sample does not add a queue channel, but the same runtime supports `queue:NAME` as another ingress path.
 
 ## Tools enabled by default
 
