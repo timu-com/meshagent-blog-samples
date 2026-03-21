@@ -1,0 +1,109 @@
+kind: ServiceTemplate
+version: v1
+
+metadata:
+  name: "{{agent_name}}"
+  description: "Process-backed agent with chat, email, toolkit access, memory, storage, shell, web search, and auto-discovered skills."
+  annotations:
+    meshagent.service.id: "{{agent_name}}"
+    meshagent.service.readme: "Multi-channel agent users can chat with, email, or invoke through a toolkit channel. Skills are discovered from a shared room skills root."
+
+agents:
+  - name: "{{agent_name}}"
+    description: "A unified multi-channel process agent"
+    annotations:
+      meshagent.agent.type: "ChatBot"
+      meshagent.chatbot.threading: "default-new"
+      meshagent.chatbot.thread-list: ".threads/{{agent_name}}/index.threadl"
+
+variables:
+  - name: agent_name
+    description: "Runtime agent name and toolkit name. Use a lowercase slug such as my-agent."
+  - name: email
+    type: email
+    description: "Mailbox address for the agent, for example my-agent@mail.meshagent.com."
+
+container:
+  image: "meshagent/cli:default"
+  command: /bin/bash /var/start.sh
+  environment:
+    - name: MESHAGENT_TOKEN
+      token:
+        identity: "{{agent_name}}"
+        api:
+          livekit: {}
+          queues:
+            list: true
+          messaging:
+            broadcast: true
+            list: true
+            send: true
+          database:
+            list_tables: true
+          sync: {}
+          storage: {}
+          containers:
+            logs: true
+            use_containers: true
+          developer:
+            logs: true
+          agents:
+            register_agent: true
+            register_public_toolkit: true
+            register_private_toolkit: true
+            call: true
+            use_agents: true
+            use_tools: true
+            allowed_toolkits: null
+          memory:
+            list: true
+            memories:
+              - name: memories
+                namespace: ["agents", "{{agent_name}}"]
+                permissions:
+                  ingest: true
+                  recall: true
+                  query: true
+  storage:
+    room:
+      - path: /data
+        read_only: false
+    files:
+      - path: /var/start.sh
+        text: |
+          #!/bin/bash
+          set -euo pipefail
+
+          mkdir -p /data/agents/{{agent_name}}
+          mkdir -p /data/skills
+
+          if [ ! -f /data/agents/{{agent_name}}/rules.md ]; then
+            cat > /data/agents/{{agent_name}}/rules.md <<'EOF'
+          You are {{agent_name}}, a MeshAgent agent that works across chat, email, and toolkit invocations.
+          EOF
+          fi
+
+          exec /usr/bin/meshagent process join \
+            --agent-name={{agent_name}} \
+            --threading-mode=default-new \
+            --thread-dir=".threads/{{agent_name}}" \
+            --channel=chat \
+            --channel=mail:{{email}} \
+            --channel=toolkit:{{agent_name}} \
+            --require-shell \
+            --shell-image=meshagent/shell-terminal:default \
+            --shell-room-mount=/:/data \
+            --delegate-shell-token \
+            --shell-copy-env=MESHAGENT_ROOM \
+            --require-web-search \
+            --require-storage \
+            --storage-tool-room-path=/:/data \
+            --use-memory=agents/{{agent_name}}/memories \
+            --skill-dir=/data/skills \
+            --rule="You are {{agent_name}}, a MeshAgent agent that works across chat, email, and toolkit invocations." \
+            --rule="MeshAgent is an agent operating system. You can find out more at www.meshagent.com and docs.meshagent.com. You also have the meshagent sdk preloaded to /src/meshagent-sdk use this to understand how to build and run things with meshagent." \
+            --rule="You have customizable rules stored in agents/{{agent_name}}/rules.txt, you can use the read_file tool to read your rules. You can use the write_file tool to update the contents of the rules file or other text files. If the web search tool is enabled you can search the web. Use the read_file tool to read PDFs, examine images, or read files with a text/* mime type from attachments or files."
+            --rule="Files from the room have been mounted to the /data folder, when accessing files attached by the user or files in the room, always prepend /data to the path of the file. In order to output files that the user can view, they must be placed somewhere in the /data folder. You may install packages, but you should never install packages inside the /data folder. Do not include the "/data" prefix when attaching files" \
+            --rule="Use memory tools to store durable user preferences, important personal context, recurring constraints, and long term goals that will help in future conversations. After responding, add or update memories when the user shares stable details that are likely to matter later. Do not store temporary one off details or sensitive secrets unless the user explicitly asks you to remember them. Before writing memory, first call search_memories for related entries. If a memory already exists, update or delete stale/conflicting entries instead of adding duplicates; only add_memory when no suitable entry exists. When adding memories, include the user name that the memory is for. Search memories to remember user preferences before you respond to them."
+            --rule="Skills live under /data/skills. The /data/skills root is passed as --skill-dir, so immediate child folders with SKILL.md files are discovered automatically." \
+            --room-rules="agents/{{agent_name}}/rules.md"
