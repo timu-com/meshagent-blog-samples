@@ -1,0 +1,138 @@
+kind: ServiceTemplate
+version: v1
+
+metadata:
+  name: "{{agent_name}}"
+  description: "Process-backed agent with chat, email, queue, toolkit, daily heartbeat turns, memory, storage, web tools, and a managed container shell."
+  annotations:
+    meshagent.service.id: "{{agent_name}}"
+    meshagent.service.readme: "Users can chat with, email, queue work for, or invoke this agent through a toolkit channel. The same runtime also wakes up on a recurring heartbeat queue."
+
+agents:
+  - name: "{{agent_name}}"
+    description: "A unified process agent for chat, email, queued work, toolkit calls, and recurring heartbeat turns."
+    annotations:
+      meshagent.agent.type: "ChatBot"
+      meshagent.chatbot.threading: "default-new"
+      meshagent.chatbot.thread-list: ".threads/{{agent_name}}/index.threadl"
+    heartbeat:
+      queue: "{{agent_name}}-heartbeat"
+      thread_id: "/agents/{{agent_name}}/threads/heartbeats/{YYYY}/{MM}/{DD}/heartbeat.thread"
+      prompt:
+        - type: "file"
+          url: "room:///agents/{{agent_name}}/heartbeat.md"
+        - type: "text"
+          text: "Review active work, queued requests, and obvious follow-up tasks. If there is no real work to do, exit quickly without posting filler."
+      minutes: 1440
+
+variables:
+  - name: agent_name
+    description: "Runtime agent name and toolkit name. Use a lowercase slug such as demo-agent."
+  - name: email
+    type: email
+    description: "Mailbox address for the agent, for example demo-agent@mail.meshagent.com."
+
+files:
+  - path: /agents/{{agent_name}}/heartbeat.md
+    text: |
+      # Heartbeat Checklist
+
+      Run this checklist only when invoked from the {{agent_name}}-heartbeat queue or another scheduled background task.
+
+      1. Review active work first.
+      2. If nothing is active, review the inbox or recent room activity.
+      3. Do one meaningful chunk of work.
+      4. Save durable outputs in room storage.
+      5. If there is no real work to do, exit quietly.
+  - path: /agents/{{agent_name}}/rules.md
+    text: |
+      # Agent Rules
+
+      You are {{agent_name}}, a practical MeshAgent assistant.
+
+      - Be accurate, direct, and useful.
+      - Use web tools when the task depends on current external information.
+      - Use storage for files that should persist in the room.
+      - Use memory for durable preferences and long-term context.
+      - Use the managed container shell for room-local execution work.
+      - Read runtime files under /var/run/meshagent when they help you understand the current room or service state.
+
+container:
+  image: "meshagent/cli:default"
+  command: /bin/bash /var/start.sh
+  environment:
+    - name: MESHAGENT_TOKEN
+      token:
+        identity: "{{agent_name}}"
+        api:
+          livekit: {}
+          queues:
+            list: true
+          messaging:
+            broadcast: true
+            list: true
+            send: true
+          database:
+            list_tables: true
+          storage: {}
+          containers:
+            logs: true
+            use_containers: true
+          agents:
+            register_agent: true
+            register_public_toolkit: true
+            register_private_toolkit: true
+            call: true
+            use_agents: true
+            use_tools: true
+            allowed_toolkits: null
+          memory:
+            list: true
+            memories:
+              - name: memories
+                namespace: ["agents", "{{agent_name}}"]
+                permissions:
+                  ingest: true
+                  recall: true
+                  query: true
+  storage:
+    configs:
+      - path: /var/run/meshagent
+    room:
+      - path: /data
+        read_only: false
+    files:
+      - path: /var/start.sh
+        text: |
+          #!/bin/bash
+          set -euo pipefail
+
+          mkdir -p /data/skills
+
+          exec /usr/bin/meshagent process join \
+            --agent-name={{agent_name}} \
+            --threading-mode=default-new \
+            --thread-dir="agents/{{agent_name}}/threads" \
+            --channel=chat \
+            --channel=mail:{{email}} \
+            --channel=queue:{{agent_name}} \
+            --channel=queue:{{agent_name}}-heartbeat \
+            --channel=toolkit:{{agent_name}} \
+            --require-web-search \
+            --require-web-fetch \
+            --require-storage \
+            --require-advanced-shell \
+            --shell-image=meshagent/shell-terminal:default \
+            --shell-room-mount=/:/data \
+            --shell-tool-config-mount=/var/run/meshagent \
+            --delegate-shell-token \
+            --shell-copy-env=MESHAGENT_ROOM \
+            --shell-copy-env=MESHAGENT_PROJECT_ID \
+            --storage-tool-local-path=/var/run/meshagent:/var/run/meshagent \
+            --storage-tool-room-path=/:/data \
+            --use-memory=agents/{{agent_name}}/memories \
+            --skill-dir=/data/skills \
+            --room-rules=agents/{{agent_name}}/rules.md \
+            --rule="You are {{agent_name}}, a MeshAgent agent that works across chat, email, queued work, toolkit calls, and recurring heartbeat turns." \
+            --rule="Use the managed container shell for room-local execution work. Runtime files such as spec.json and members.json are mounted under /var/run/meshagent." \
+            --rule="Files from the room are mounted under /data. Use /data when you need to read or write room-backed files from tools or shell commands."
