@@ -32,10 +32,10 @@ agents:
 
 variables:
   - name: agent_name
-    description: "Runtime agent name and toolkit name. Use a lowercase slug such as demo-agent."
+    description: "Runtime agent name and toolkit name. Use a lowercase slug such as my-agent."
   - name: email
     type: email
-    description: "Mailbox address for the agent, for example demo-agent@mail.meshagent.com."
+    description: "Mailbox address for the agent, for example my-agent@mail.meshagent.com."
     optional: true
 
 files:
