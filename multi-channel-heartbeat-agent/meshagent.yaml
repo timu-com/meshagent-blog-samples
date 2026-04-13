@@ -15,6 +15,11 @@ agents:
       meshagent.agent.type: "ChatBot"
       meshagent.chatbot.threading: "default-new"
       meshagent.chatbot.thread-list: ".threads/{{agent_name}}/index.threadl"
+{% if email %}
+    email:
+      address: "{{email}}"
+      public: false
+{% endif %}
     heartbeat:
       queue: "{{agent_name}}-heartbeat"
       thread_id: "/agents/{{agent_name}}/threads/heartbeats/{YYYY}/{MM}/{DD}/heartbeat.thread"
@@ -45,6 +50,9 @@ files:
       3. Do one meaningful chunk of work.
       4. Save durable outputs in room storage.
       5. If there is no real work to do, exit quietly.
+{% if email %}
+      6. If a user needs a proactive update or follow-up, you can send or reply to email using the mail toolkit for {{email}}.
+{% endif %}
   - path: /agents/{{agent_name}}/rules.md
     text: |
       # Agent Rules
@@ -58,6 +66,10 @@ files:
       - Use the managed container shell for room-local execution work.
       - Read runtime files under /var/run/meshagent when they help you understand the current room or service state.
       - The main agent runtime uses the `meshagent/cli:default` image. The managed shell uses `meshagent/shell-terminal:default`, and that shell image includes the MeshAgent SDK under `/src/meshagent-sdk` when you need to inspect SDK code or docs.
+{% if email %}
+      - You can reply to emails sent to {{email}}.
+      - When you need to contact someone proactively, use the mail toolkit to start a new outbound email thread from the current agent thread.
+{% endif %}
 
 container:
   image: "meshagent/cli:default"
@@ -110,4 +122,7 @@ container:
             --rule="You are {{agent_name}}, a MeshAgent agent that works across chat, email, queued work, toolkit calls, and recurring heartbeat turns." \
             --rule="Use the managed container shell for room-local execution work. Runtime files such as spec.json and members.json are mounted under /var/run/meshagent." \
             --rule="The main agent runtime uses meshagent/cli:default. The managed shell uses meshagent/shell-terminal:default, and that shell image includes the MeshAgent SDK under /src/meshagent-sdk when you need to inspect SDK code or docs." \
+{% if email %}
+            --rule="You can reply to emails sent to {{email}} and send outbound email using the mail toolkit when it helps complete the task." \
+{% endif %}
             --rule="Files from the room are mounted under /data. Use /data when you need to read or write room-backed files from tools or shell commands."
