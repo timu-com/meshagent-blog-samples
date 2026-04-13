@@ -3,10 +3,10 @@ version: v1
 
 metadata:
   name: "{{agent_name}}"
-  description: "Process-backed agent with chat, email, queue, toolkit, daily heartbeat turns, memory, storage, web tools, and a managed container shell."
+  description: "Process-backed agent with chat, optional email, queue, toolkit, recurring heartbeat turns, memory, storage, web tools, and a managed container shell."
   annotations:
     meshagent.service.id: "{{agent_name}}"
-    meshagent.service.readme: "Users can chat with, email, queue work for, or invoke this agent through a toolkit channel. The same runtime also wakes up on a recurring heartbeat queue."
+    meshagent.service.readme: "Users can chat with, optionally email, queue work for, or invoke this agent through a toolkit channel. The same runtime also wakes up on a recurring heartbeat queue."
 
 agents:
   - name: "{{agent_name}}"
@@ -31,6 +31,7 @@ variables:
   - name: email
     type: email
     description: "Mailbox address for the agent, for example demo-agent@mail.meshagent.com."
+    optional: true
 
 files:
   - path: /agents/{{agent_name}}/heartbeat.md
@@ -56,6 +57,7 @@ files:
       - Use memory for durable preferences and long-term context.
       - Use the managed container shell for room-local execution work.
       - Read runtime files under /var/run/meshagent when they help you understand the current room or service state.
+      - The main agent runtime uses the `meshagent/cli:default` image. The managed shell uses `meshagent/shell-terminal:default`, and that shell image includes the MeshAgent SDK under `/src/meshagent-sdk` when you need to inspect SDK code or docs.
 
 container:
   image: "meshagent/cli:default"
@@ -64,37 +66,7 @@ container:
     - name: MESHAGENT_TOKEN
       token:
         identity: "{{agent_name}}"
-        api:
-          livekit: {}
-          queues:
-            list: true
-          messaging:
-            broadcast: true
-            list: true
-            send: true
-          database:
-            list_tables: true
-          storage: {}
-          containers:
-            logs: true
-            use_containers: true
-          agents:
-            register_agent: true
-            register_public_toolkit: true
-            register_private_toolkit: true
-            call: true
-            use_agents: true
-            use_tools: true
-            allowed_toolkits: null
-          memory:
-            list: true
-            memories:
-              - name: memories
-                namespace: ["agents", "{{agent_name}}"]
-                permissions:
-                  ingest: true
-                  recall: true
-                  query: true
+        role: agent
   storage:
     configs:
       - path: /var/run/meshagent
@@ -114,7 +86,6 @@ container:
             --threading-mode=default-new \
             --thread-dir="agents/{{agent_name}}/threads" \
             --channel=chat \
-            --channel=mail:{{email}} \
             --channel=queue:{{agent_name}} \
             --channel=queue:{{agent_name}}-heartbeat \
             --channel=toolkit:{{agent_name}} \
@@ -133,6 +104,10 @@ container:
             --use-memory=agents/{{agent_name}}/memories \
             --skill-dir=/data/skills \
             --room-rules=agents/{{agent_name}}/rules.md \
+{% if email %}
+            --channel=mail:{{email}} \
+{% endif %}
             --rule="You are {{agent_name}}, a MeshAgent agent that works across chat, email, queued work, toolkit calls, and recurring heartbeat turns." \
             --rule="Use the managed container shell for room-local execution work. Runtime files such as spec.json and members.json are mounted under /var/run/meshagent." \
+            --rule="The main agent runtime uses meshagent/cli:default. The managed shell uses meshagent/shell-terminal:default, and that shell image includes the MeshAgent SDK under /src/meshagent-sdk when you need to inspect SDK code or docs." \
             --rule="Files from the room are mounted under /data. Use /data when you need to read or write room-backed files from tools or shell commands."
