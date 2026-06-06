@@ -13,6 +13,7 @@ The goal is to show one agent runtime handling multiple ingress paths while keep
 
 The container starts `meshagent process join` with:
 
+- `--model=gpt-5.5` so the sample uses the current default model explicitly
 - `--channel=chat` so the agent appears in normal room chat
 - `--channel=mail:{{email}}` so the same agent can receive and send email through a mailbox
 - `--channel=queue:{{agent_name}}` so the agent can receive queued work
@@ -105,12 +106,14 @@ meshagent service create-template \
   --file meshagent.yaml \
   --value agent_name=testagent \
   --value email=testagent@mail.meshagent.com \
-  --room myroom
+  --room myroom \
+  --replace
 ```
 
 ## Important deployment notes
 
 - The mailbox is not provisioned by `--channel=mail:{{email}}` alone. If you are deploying from the CLI, create the mailbox first with `meshagent mailbox create`. Powerboards install links can provision it during the install flow.
+- Use `--replace` when redeploying the same `agent_name`; otherwise an existing service may keep running with the previous template/token.
 - `--require-storage` enables storage tools. It does not automatically add first-class database tools.
 - If you want explicit database tools, add the relevant table flags such as `--require-table-read=...` and `--require-table-write=...`.
 - Skills are guidance, not callable tools. They tell the agent how to use the tools you have enabled.
